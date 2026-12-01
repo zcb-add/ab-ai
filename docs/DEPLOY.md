@@ -61,6 +61,33 @@
 
 ## 三、日常操作
 
+### 管理员：账号维护（命令行）
+
+Open WebUI 界面里没有"停用账号"和使用统计，用 `scripts\admin-tool.py` 补：
+
+```powershell
+cd D:\lab-ai\scripts
+.\admin.cmd stats                        # 所有账号：对话数、提问数、最后活跃、启用状态
+.\admin.cmd reset-password lab07         # 重置为默认密码 Lab@2026
+.\admin.cmd reset-password lab07 Temp@1234
+.\admin.cmd disable lab07                # 停用（保留数据，禁止登录）
+.\admin.cmd enable lab07
+.\admin.cmd delete lab07 --yes           # 彻底删除账号与聊天记录
+```
+
+账号写法 `lab07` / `lab07@lab` 都行。管理员账号不能被停用或删除（脚本会拒绝）。
+
+### 批量建号
+
+```powershell
+# 1. 编辑 D:\lab-ai\accounts.csv（name,email,password 三列，密码留空用默认）
+# 2. 预览
+& "C:\Users\ASUS\AppData\Roaming\uv\tools\open-webui\Scripts\python.exe" D:\lab-ai\scripts\create-users.py --dry-run
+# 3. 执行
+& "C:\Users\ASUS\AppData\Roaming\uv\tools\open-webui\Scripts\python.exe" D:\lab-ai\scripts\create-users.py
+```
+
+
 ### 重启某个服务
 
 ```powershell
