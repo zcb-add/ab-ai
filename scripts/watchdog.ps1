@@ -58,6 +58,7 @@ $services = @(
     @{ Task = 'LabAI-Web18080';  Port = 18080; Check = 'http://127.0.0.1:18080/';      Label = '登记站' },
     @{ Task = 'LabAI-Rag18082';  Port = 18082; Check = 'http://127.0.0.1:18082/api/health'; Label = '知识库' },
     @{ Task = 'LabAI-WebUI8080'; Port = 8080;  Check = 'http://127.0.0.1:8080/api/version'; Label = 'Open WebUI' },
+    @{ Task = 'LabAI-Cotton18083'; Port = 18083; Check = 'http://127.0.0.1:18083/api/health'; Label = '棉花问数' },
     @{ Task = 'LabAI-Proxy8083'; Port = 8083;  Check = $null;                              Label = '网关' }
 )
 
