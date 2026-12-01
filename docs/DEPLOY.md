@@ -33,7 +33,31 @@
 - 查看：`schtasks /query /tn LabAI-Ollama /v /fo LIST`
 - 日志：`D:\lab-ai\logs\`
 
-> 任务只负责"启动"。进程异常退出后任务不会自动重启，需要重启机器或手动 `schtasks /run`。
+> 任务只负责"启动"。进程异常退出后任务不会自动重启，由下面的看门狗兜底。
+
+### 看门狗（假死自愈）
+
+`LabAI-Watchdog` 任务：开机启动一次，之后**每 5 分钟**运行 `scripts\watchdog.ps1`。
+
+- 检查 5 个服务：端口是否在听 + HTTP 是否响应
+- 异常时执行 `schtasks /end` + `/run` 重启对应任务，最多等 120 秒
+- 结果写入 `D:\lab-ai\logs\watchdog.log`（超过 2 MB 自动截断）
+- 网关只查端口（8080 挂掉时它返回 502 是正常的，不代表网关死了）
+
+注册命令（需管理员）：`powershell -ExecutionPolicy Bypass -File scripts\install-watchdog.ps1`
+
+### ⚠️ 改 .cmd 的硬性规则
+
+**所有 `.cmd` 文件必须保持纯 ASCII（包括注释）。**
+
+原因：cmd.exe 按 OEM 代码页（中文系统是 GBK）解析批处理文件。UTF-8 编码的中文注释
+会被误解码，可能吃掉换行符，导致注释行被当成命令执行——表现为
+`'xxx' 不是内部或外部命令`，而且是随机出现在某一行之后，极难排查。
+这个问题真实导致过开机后 Open WebUI 起不来。
+
+`.ps1` 则相反：**必须带 UTF-8 BOM**，否则 Windows PowerShell 5.1 会按 ANSI 解析中文，
+同样会语法错误。
+
 
 ## 三、日常操作
 

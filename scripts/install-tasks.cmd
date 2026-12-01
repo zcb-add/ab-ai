@@ -1,5 +1,6 @@
 @echo off
-chcp 65001 >nul
+rem LabAI - register boot tasks with admin rights (double-click)
+rem Keep this file ASCII-only.
 net session >nul 2>&1
 if errorlevel 1 (
   powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"

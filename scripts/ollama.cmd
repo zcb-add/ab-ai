@@ -1,6 +1,7 @@
 @echo off
 rem LabAI - Ollama server (runs as SYSTEM at boot)
-rem Ollama 默认安装到当前用户目录，用环境变量避免写死用户名
+rem Keep this file ASCII-only: cmd.exe parses .cmd in the OEM codepage,
+rem and non-ASCII comments can break line parsing.
 set OLLAMA_MODELS=D:\lab-ai\ollama-models
 set OLLAMA_HOST=127.0.0.1:11434
 if not exist D:\lab-ai\logs mkdir D:\lab-ai\logs
