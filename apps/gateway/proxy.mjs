@@ -215,6 +215,28 @@ async function transformChatBody(raw, { searchOff, dataOn }) {
 
 const isChatRequest = (pathname) => /^\/api\/(v1\/)?chat\/completions\/?$/.test(pathname);
 
+// 照片/品种档案的转发目标（棉花数据服务）
+const PHOTO_UPSTREAM_HOST = process.env.LAB_PHOTO_HOST || '127.0.0.1';
+const PHOTO_UPSTREAM_PORT = Number(process.env.LAB_PHOTO_PORT || 18083);
+
+/** 把请求原样转发给另一个本机服务（目前只用于照片相关的只读接口） */
+function forwardTo(host, port, req, res) {
+  const proxyReq = http.request(
+    { host, port, method: req.method, path: req.url, headers: { ...req.headers, host: `${host}:${port}` } },
+    (proxyRes) => {
+      res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+      proxyRes.pipe(res);
+    },
+  );
+  proxyReq.on('error', () => {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+    }
+    res.end('照片服务暂不可用');
+  });
+  req.pipe(proxyReq);
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -238,6 +260,11 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname.startsWith('/lab-theme/')) {
     return serveTheme(res, pathname);
+  }
+
+  // 品种档案（照片）由棉花数据服务提供，挂到 8083 下，用户不用记另一个端口
+  if (pathname === '/photos' || pathname.startsWith('/photos/') || pathname === '/api/photos') {
+    return forwardTo(PHOTO_UPSTREAM_HOST, PHOTO_UPSTREAM_PORT, req, res);
   }
 
   // 登录接口限流

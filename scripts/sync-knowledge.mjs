@@ -129,13 +129,37 @@ async function uploadFile(token, path) {
   return data.id;
 }
 
+async function waitForProcessing(token, fileId, timeoutMs = 90000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const res = await fetch(`${BASE}/api/v1/files/${fileId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.ok) {
+      const d = await res.json();
+      const status = d?.data?.status;
+      const hasContent = (d?.data?.content || '').length > 0;
+      if (status === 'completed' && hasContent) return true;
+      if (status === 'failed') return false;
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return false;
+}
+
 async function addToKB(token, kbId, fileId) {
+  // 必须等文件处理完成（抽取文字）再加，否则服务端会报 "content is empty"
+  const ready = await waitForProcessing(token, fileId);
+  if (!ready) throw new Error('文件处理未完成（超时或失败）');
   const res = await fetch(`${BASE}/api/v1/knowledge/${kbId}/file/add`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ file_id: fileId }),
   });
-  if (!res.ok) throw new Error(`加入知识库失败 ${res.status}`);
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`加入知识库失败 ${res.status} ${detail.slice(0, 120)}`);
+  }
 }
 
 async function main() {

@@ -38,6 +38,7 @@ accounts-*.csv
 *.jpeg
 *.xlsx
 knowledge/1000份*/
+knowledge/_generated/
 
 # 截图与临时产物
 *.log
