@@ -23,10 +23,12 @@ ollama-models/
 .env
 .env.local
 *.key
+*.secret.cmd
 admin-token.txt
 .webui_secret_key
 
 # 截图与临时产物
 *.log
 screenshot-*.png
+probe-*.png
 preview-*.png

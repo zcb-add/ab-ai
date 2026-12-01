@@ -35,6 +35,10 @@ const ADMIN_TOKEN = readFileSync(TOKEN_FILE, 'utf8').trim();
 
 const MAX_UPLOAD = 100 * 1024 * 1024;
 
+// 问答并发上限：生成阶段独占显存，人多了排队而不是一起卡死
+const MAX_CONCURRENT_ASK = Number(process.env.MAX_CONCURRENT_ASK || 2);
+let inflightAsk = 0;
+
 function sendJSON(res, status, payload) {
   const body = Buffer.from(JSON.stringify(payload), 'utf8');
   res.writeHead(status, {
@@ -144,21 +148,34 @@ const server = createServer(async (req, res) => {
     }
 
     if (path === '/api/ask' && method === 'POST') {
-      const body = await readJSON(req);
-      const question = String(body.question || '').trim();
-      if (!question) return sendJSON(res, 400, { error: '请输入问题' });
-      const top = Math.min(Number(body.top || 5), 10);
-      await ensureModels();
-      const hits = await search(db, question, top);
-      if (!hits.length) return sendJSON(res, 200, { answer: '知识库里还没有资料，先上传一些文件吧。', hits: [] });
-      const answer = await chat(buildPrompt(question, hits));
-      return sendJSON(res, 200, {
-        answer,
-        hits: hits.map((h) => ({ title: h.title, score: h.score, preview: h.text.slice(0, 300) })),
-      });
+      // 生成请求会独占显存，限制并发，防止被反复调用拖垮服务
+      if (inflightAsk >= MAX_CONCURRENT_ASK) {
+        return sendJSON(res, 429, { error: '当前问答请求过多，请稍后再试' });
+      }
+      inflightAsk++;
+      try {
+        const body = await readJSON(req);
+        const question = String(body.question || '').trim();
+        if (!question) return sendJSON(res, 400, { error: '请输入问题' });
+        const top = Math.min(Number(body.top || 5), 10);
+        await ensureModels();
+        const hits = await search(db, question, top);
+        if (!hits.length) return sendJSON(res, 200, { answer: '知识库里还没有资料，先上传一些文件吧。', hits: [] });
+        const answer = await chat(buildPrompt(question, hits));
+        return sendJSON(res, 200, {
+          answer,
+          hits: hits.map((h) => ({ title: h.title, score: h.score, preview: h.text.slice(0, 300) })),
+        });
+      } finally {
+        inflightAsk--;
+      }
     }
 
     if (path === '/api/ingest' && method === 'POST') {
+      // 入库会改变知识库内容（可能被投毒），必须校验管理令牌
+      if (req.headers['x-admin-token'] !== ADMIN_TOKEN) {
+        return sendJSON(res, 401, { error: '需要管理令牌（X-Admin-Token）' });
+      }
       const name = safeName(decodeURIComponent(String(req.headers['x-filename'] || '')));
       if (!name) return sendJSON(res, 400, { error: '缺少文件名' });
       const target = join(DOCS_DIR, `${Date.now()}-${name}`);

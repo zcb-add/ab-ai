@@ -1,22 +1,30 @@
 /**
  * lab-gateway · 对外网关  ———————————————— 维护者须知 ————————————————
  *
- * 职责：把只监听 127.0.0.1:8080 的 Open WebUI 暴露到局域网 0.0.0.0:8083，
- *       并顺手把「智慧务农」主题注入到页面里。
+ * 职责：
+ *   1) 把只监听 127.0.0.1:8080 的 Open WebUI 暴露到局域网 0.0.0.0:8083
+ *   2) 在 HTML 里注入「智慧务农」主题（CSS/JS）
+ *   3) 【默认开启联网搜索】给 /api/chat/completions 的请求体补 features.web_search = true
  *
  * 运行：node proxy.mjs [监听端口] [目标端口]      默认 8083 -> 8080
  * 依赖：Node.js >= 18，零第三方依赖
  *
- * 三个必须知道的设计约束：
+ * 为什么第 3 条要放在代理层而不是界面里：
+ *   Open WebUI 把「联网搜索」开关藏在输入框 "+" 的二级菜单，且这个状态既不存在
+ *   localStorage 也不存在服务端配置里（只活在每个对话的内存状态），服务端无法设默认值。
+ *   在代理层改写请求体是唯一"不碰前端、升级不坏"的办法。
+ *
+ * 三个必须知道的约束：
  *   1) 防火墙只放行 node.exe。Open WebUI 在 python.exe 上，直连 8080 会被挡，
  *      这一层是「让同学能访问」的必要条件，不能省。
  *   2) 上游请求固定带 accept-encoding: identity。因为要改 HTML 就必须先拿到未压缩
- *      的正文；如果哪天有人为了性能打开压缩，主题注入会失效（injectHTML 找不到 </head>）。
- *   3) WebSocket 走单独的 upgrade 分支。Open WebUI 的流式输出依赖它，
- *      删掉这段会导致「回答不出字」。
+ *      的正文；若打开压缩，injectHTML 会找不到 </head>。
+ *   3) WebSocket 走单独 upgrade 分支。Open WebUI 的流式输出依赖它，删掉会导致
+ *      「回答不出字」。
  *
- * 主题资源目录：默认 D:\lab-ai\theme，可用环境变量 LAB_THEME_DIR 覆盖。
- * 该目录按 no-cache 读取，改 CSS 刷新页面即生效，不需要重启本进程。
+ * 环境变量：
+ *   LAB_THEME_DIR        主题目录，默认 D:\lab-ai\theme
+ *   FORCE_WEB_SEARCH     设为 "0" 可关闭自动联网（默认开启）
  * ————————————————————————————————————————————————————————————————
  */
 import http from 'node:http';
@@ -29,6 +37,8 @@ const TARGET = Number(process.argv[3] || 8080);
 const TARGET_HOST = '127.0.0.1';
 
 const THEME_DIR = process.env.LAB_THEME_DIR || 'D:\\lab-ai\\theme';
+const FORCE_WEB_SEARCH = (process.env.FORCE_WEB_SEARCH || '1') !== '0';
+
 const INJECT = [
   '<link rel="stylesheet" href="/lab-theme/theme.css">',
   '<script src="/lab-theme/theme.js" defer></script>',
@@ -73,6 +83,38 @@ function injectHTML(html) {
   return html.slice(0, idx) + INJECT + '\n' + html.slice(idx);
 }
 
+/** 给聊天请求体补上 web_search 开关（解析失败就原样放行） */
+function forceWebSearch(buf) {
+  try {
+    const body = JSON.parse(buf.toString('utf8'));
+    if (!body || typeof body !== 'object') return buf;
+    body.features = { ...(body.features || {}), web_search: true };
+    return Buffer.from(JSON.stringify(body), 'utf8');
+  } catch {
+    return buf;
+  }
+}
+
+const isChatRequest = (pathname) => /^\/api\/(v1\/)?chat\/completions\/?$/.test(pathname);
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > 8 * 1024 * 1024) {
+        reject(new Error('request too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   const pathname = (req.url || '/').split('?')[0];
 
@@ -81,6 +123,18 @@ const server = http.createServer(async (req, res) => {
   }
 
   const headers = { ...req.headers, host: `${TARGET_HOST}:${TARGET}`, 'accept-encoding': 'identity' };
+
+  let body = null;
+  if (FORCE_WEB_SEARCH && req.method === 'POST' && isChatRequest(pathname)) {
+    try {
+      const raw = await readBody(req);
+      body = forceWebSearch(raw);
+      headers['content-length'] = String(body.length);
+      delete headers['transfer-encoding'];
+    } catch {
+      body = null;
+    }
+  }
 
   const proxyReq = http.request(
     { host: TARGET_HOST, port: TARGET, method: req.method, path: req.url, headers },
@@ -98,9 +152,9 @@ const server = http.createServer(async (req, res) => {
       const chunks = [];
       proxyRes.on('data', (c) => chunks.push(c));
       proxyRes.on('end', () => {
-        let body = Buffer.concat(chunks).toString('utf8');
-        body = injectHTML(body);
-        const buf = Buffer.from(body, 'utf8');
+        let html = Buffer.concat(chunks).toString('utf8');
+        html = injectHTML(html);
+        const buf = Buffer.from(html, 'utf8');
         const out = { ...proxyRes.headers };
         delete out['content-encoding'];
         delete out['transfer-encoding'];
@@ -122,8 +176,11 @@ const server = http.createServer(async (req, res) => {
     }
   });
 
-  req.pipe(proxyReq);
-  req.on('aborted', () => proxyReq.destroy());
+  if (body) proxyReq.end(body);
+  else {
+    req.pipe(proxyReq);
+    req.on('aborted', () => proxyReq.destroy());
+  }
 });
 
 // WebSocket / socket.io 升级
@@ -142,6 +199,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 server.listen(PORT, '::', () => {
-  console.log(`反向代理已启动：http://0.0.0.0:${PORT}/  ->  http://${TARGET_HOST}:${TARGET}`);
+  console.log(`网关已启动：http://0.0.0.0:${PORT}/  ->  http://${TARGET_HOST}:${TARGET}`);
   console.log(`主题目录：${THEME_DIR}`);
+  console.log(`自动联网搜索：${FORCE_WEB_SEARCH ? '开启' : '关闭'}`);
 });

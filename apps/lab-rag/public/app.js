@@ -79,15 +79,31 @@ input.addEventListener('change', () => { upload([...input.files]); input.value =
 dz.addEventListener('drop', (e) => upload([...(e.dataTransfer?.files || [])]));
 
 async function upload(files) {
+  // 入库需要管理令牌：首次上传时询问一次，之后存在本地
+  let token = localStorage.getItem('lab-rag-admin-token') || '';
+  if (!token) {
+    token = prompt('请输入管理令牌（见服务器 data/admin-token.txt）') || '';
+    if (!token) return;
+    localStorage.setItem('lab-rag-admin-token', token);
+  }
+
   for (const file of files) {
     toast(`正在入库：${file.name}`);
     try {
       const res = await fetch('/api/ingest', {
         method: 'POST',
-        headers: { 'X-Filename': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' },
+        headers: {
+          'X-Filename': encodeURIComponent(file.name),
+          'X-Admin-Token': token,
+          'Content-Type': 'application/octet-stream',
+        },
         body: file,
       });
       const data = await res.json();
+      if (res.status === 401) {
+        localStorage.removeItem('lab-rag-admin-token');
+        throw new Error('管理令牌不正确，请重试');
+      }
       if (!res.ok) throw new Error(data.error || '入库失败');
       toast(data.skipped ? `${file.name} 已存在，跳过` : `${file.name} 入库完成（${data.chunks} 个片段）`);
     } catch (err) {

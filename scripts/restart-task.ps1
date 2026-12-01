@@ -1,4 +1,4 @@
-# LabAI - restart one scheduled task (run as Administrator)
+﻿# LabAI - restart one scheduled task (run as Administrator)
 # 用法: powershell -ExecutionPolicy Bypass -File scripts\restart-task.ps1 -Name LabAI-Proxy8083
 param(
     [Parameter(Mandatory = $true)]

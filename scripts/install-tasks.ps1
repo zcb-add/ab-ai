@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 #  LabAI - register / update boot tasks  (run as Administrator)
 #  Idempotent: stops old tasks, re-registers with current paths, starts them.
 #  Logs to D:\lab-ai\logs\install.log
