@@ -12,6 +12,11 @@ set RAG_EMBEDDING_ENGINE=ollama
 set RAG_EMBEDDING_MODEL=bge-m3
 set RAG_OLLAMA_BASE_URL=http://127.0.0.1:11434
 
+rem Without this, raw Ollama models (not registered in the model table) are
+rem admin-only: regular users see an empty model list. We only expose two
+rem models to a closed lab, so bypass is the intended behaviour here.
+set BYPASS_MODEL_ACCESS_CONTROL=true
+
 rem Web search (Tavily) via env vars; API key lives in openwebui.secret.cmd
 set ENABLE_WEB_SEARCH=True
 set ENABLE_WEB_SEARCH_CONFIRMATION=False
