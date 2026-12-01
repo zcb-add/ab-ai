@@ -232,6 +232,48 @@ const server = createServer(async (req, res) => {
       return handleOpenAIChat(req, res);
     }
 
+    // 只查不总结：给网关做上下文注入用（答案由前端模型自己组织）
+    if (url.pathname === '/api/lookup' && req.method === 'POST') {
+      const body = await readJSON(req);
+      const question = String(body.question || '').trim();
+      if (!question) return json(res, 400, { error: '缺少 question' });
+
+      const sqlRaw = await chat([
+        {
+          role: 'system',
+          content:
+            '你是棉花田间性状数据库的查询助手。根据用户问题，生成一条 SQLite 的 SELECT 语句。\n' +
+            '只输出 JSON，格式：{"sql": "...", "note": "一句话说明口径"}\n' +
+            '要求：\n' +
+            '- 默认查 traits_clean 视图（已把明显录错的数值置空），需要原始值时查 traits 表\n' +
+            '- 列名必须来自给定 schema，不要臆造\n' +
+            '- 排序/筛选涉及数值时用 CAST(... AS REAL)\n' +
+            '- 默认加 LIMIT 30 除非用户要求全量\n\n' +
+            'schema:\n' + schemaText(),
+        },
+        { role: 'user', content: question },
+      ]);
+
+      let sql = '';
+      let note = '';
+      try {
+        const m = sqlRaw.match(/\{[\s\S]*\}/);
+        const parsed = JSON.parse(m ? m[0] : sqlRaw);
+        sql = parsed.sql || '';
+        note = parsed.note || '';
+      } catch {
+        return json(res, 422, { error: '模型没有返回可解析的 SQL' });
+      }
+
+      try {
+        sql = assertSafeSQL(sql);
+        const { rows, truncated } = runSQL(sql);
+        return json(res, 200, { question, sql, note, rowCount: rows.length, truncated, rows: rows.slice(0, 30) });
+      } catch (err) {
+        return json(res, 200, { question, sql, note, error: err.message, rows: [] });
+      }
+    }
+
     if (url.pathname === '/api/health') {
       return json(res, 200, { ok: true, db: DB_PATH, model: MODEL });
     }

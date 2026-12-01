@@ -151,7 +151,8 @@ html.lab-theme ::-webkit-scrollbar-thumb:hover { background: rgba(45, 106, 79, 0
   margin: 8px 2px 0;
   padding-left: 2px;
 }
-#lab-search-pill {
+#lab-search-pill,
+#lab-data-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -169,12 +170,18 @@ html.lab-theme ::-webkit-scrollbar-thumb:hover { background: rgba(45, 106, 79, 0
   content: '🌐';
   font-size: 13px;
 }
-#lab-search-pill[data-off='1'] {
+#lab-data-pill::before {
+  content: '📊';
+  font-size: 13px;
+}
+#lab-search-pill[data-off='1'],
+#lab-data-pill[data-off='1'] {
   background: transparent;
   border-color: rgba(120, 120, 120, 0.25);
   color: #8a8a8a;
 }
-#lab-search-pill:hover {
+#lab-search-pill:hover,
+#lab-data-pill:hover {
   border-color: #40916c;
 }
 #lab-search-hint {

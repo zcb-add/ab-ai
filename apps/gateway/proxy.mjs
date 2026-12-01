@@ -135,21 +135,82 @@ function injectHTML(html) {
   return html.slice(0, idx) + INJECT + '\n' + html.slice(idx);
 }
 
-/** 给聊天请求体补上 web_search 开关（解析失败就原样放行） */
-function forceWebSearch(buf) {
+/** 调棉花数据服务拿查询结果（不总结），失败返回 null */
+async function lookupCottonData(question) {
   try {
-    const body = JSON.parse(buf.toString('utf8'));
-    if (!body || typeof body !== 'object') return buf;
-    // 数据查询类模型不需要联网搜索，注入反而会先跑一遍网页检索、拖慢几十秒
-    const model = String(body.model || '');
-    if (SKIP_WEB_SEARCH_MODELS.some((m) => model === m || model.startsWith(m + ':'))) {
-      return buf;
-    }
-    body.features = { ...(body.features || {}), web_search: true };
-    return Buffer.from(JSON.stringify(body), 'utf8');
+    const res = await fetch('http://127.0.0.1:18083/api/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }),
+      signal: AbortSignal.timeout(60000),
+    });
+    if (!res.ok) return null;
+    return await res.json();
   } catch {
-    return buf;
+    return null;
   }
+}
+
+function lastUserText(body) {
+  const msgs = Array.isArray(body.messages) ? body.messages : [];
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i]?.role !== 'user') continue;
+    const c = msgs[i].content;
+    if (typeof c === 'string') return c;
+    if (Array.isArray(c)) return c.map((p) => (typeof p === 'string' ? p : p?.text || '')).join(' ');
+  }
+  return '';
+}
+
+/**
+ * 统一改写聊天请求体：
+ *   1) 需要时注入 features.web_search（联网搜索）
+ *   2) cookie 打开「数据查询」时，先查棉花库，把结果作为 system 上下文塞进对话
+ */
+async function transformChatBody(raw, { searchOff, dataOn }) {
+  let body;
+  try {
+    body = JSON.parse(raw.toString('utf8'));
+  } catch {
+    return raw;
+  }
+  if (!body || typeof body !== 'object') return raw;
+
+  const model = String(body.model || '');
+  const isCottonModel = SKIP_WEB_SEARCH_MODELS.some((m) => model === m || model.startsWith(m + ':'));
+
+  // 1) 联网搜索开关（数据模型不需要）
+  if (FORCE_WEB_SEARCH && !searchOff && !isCottonModel) {
+    body.features = { ...(body.features || {}), web_search: true };
+  }
+
+  // 2) 数据查询引用
+  if (dataOn && !isCottonModel) {
+    const question = lastUserText(body).trim();
+    if (question) {
+      const data = await lookupCottonData(question);
+      if (data && Array.isArray(data.rows) && data.rows.length) {
+        const ctx =
+          `【实验室棉花性状数据查询结果】\n` +
+          `查询口径：${data.note || '按问题自动筛选'}\n` +
+          `实际执行的 SQL：${data.sql}\n` +
+          `结果（最多 ${data.rows.length} 行）：\n${JSON.stringify(data.rows)}\n\n` +
+          `请优先依据上面的数据回答，必要时用表格呈现，并说明数据来自哪一年、口径是什么。` +
+          `如果数据不足以回答，就直接说明。`;
+        body.messages = [{ role: 'system', content: ctx }, ...(body.messages || [])];
+      } else if (data && data.error) {
+        body.messages = [
+          {
+            role: 'system',
+            content: `【数据查询失败】${data.error}\n请告知用户本次数据查询没有成功，并建议换个问法。`,
+          },
+          ...(body.messages || []),
+        ];
+      }
+    }
+  }
+
+  return Buffer.from(JSON.stringify(body), 'utf8');
 }
 
 const isChatRequest = (pathname) => /^\/api\/(v1\/)?chat\/completions\/?$/.test(pathname);
@@ -193,12 +254,14 @@ const server = http.createServer(async (req, res) => {
   const headers = { ...req.headers, host: `${TARGET_HOST}:${TARGET}`, 'accept-encoding': 'identity' };
 
   let body = null;
-  // 页面上的「联网搜索」胶囊会写 lab_nosearch=1 这个 cookie，看到就跳过注入
-  const searchOff = /(?:^|;\s*)lab_nosearch=1/.test(String(req.headers.cookie || ''));
-  if (FORCE_WEB_SEARCH && !searchOff && req.method === 'POST' && isChatRequest(pathname)) {
+  // 页面上两个胶囊各写一个 cookie：lab_nosearch=1 关联网，lab_data=1 开数据查询
+  const cookie = String(req.headers.cookie || '');
+  const searchOff = /(?:^|;\s*)lab_nosearch=1/.test(cookie);
+  const dataOn = /(?:^|;\s*)lab_data=1/.test(cookie);
+  if (req.method === 'POST' && isChatRequest(pathname)) {
     try {
       const raw = await readBody(req);
-      body = forceWebSearch(raw);
+      body = await transformChatBody(raw, { searchOff, dataOn });
       headers['content-length'] = String(body.length);
       delete headers['transfer-encoding'];
     } catch {

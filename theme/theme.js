@@ -6,6 +6,7 @@
   var HERO_TITLE = '智慧务农 · AI 知识库';
   var HERO_SUB = '实验室自建 · 本地模型 · 数据不出机房';
   var COOKIE = 'lab_nosearch';
+  var DATA_COOKIE = 'lab_data';
 
   document.documentElement.classList.add('lab-theme');
 
@@ -74,9 +75,9 @@
     }
   }
 
-  /* ---------- 联网搜索：常驻胶囊开关 ----------
+  /* ---------- 联网搜索 / 数据查询：常驻胶囊开关 ----------
    * 搜索默认开启（由网关给每个聊天请求注入 features.web_search=true）。
-   * 点这个胶囊会写一个 cookie，网关看到后就不再注入，从而关掉联网。
+   * 点胶囊会写 cookie，网关据此决定是否注入。
    */
   function searchOff() {
     return ('; ' + document.cookie).indexOf('; ' + COOKIE + '=1') !== -1;
@@ -86,11 +87,28 @@
     document.cookie = COOKIE + '=' + (off ? '1' : '0') + '; path=/; max-age=31536000; SameSite=Lax';
   }
 
+  function dataOn() {
+    return ('; ' + document.cookie).indexOf('; ' + DATA_COOKIE + '=1') !== -1;
+  }
+
+  function setDataOn(on) {
+    document.cookie = DATA_COOKIE + '=' + (on ? '1' : '0') + '; path=/; max-age=31536000; SameSite=Lax';
+  }
+
   function paint(pill) {
     var off = searchOff();
     pill.textContent = off ? '联网搜索 已关' : '联网搜索 已开';
     pill.dataset.off = off ? '1' : '0';
     pill.title = off ? '点击开启：回答会自动检索网页并附来源' : '点击关闭：只用本地知识库和模型记忆';
+  }
+
+  function paintData(pill) {
+    var on = dataOn();
+    pill.textContent = on ? '数据查询 已开' : '数据查询 已关';
+    pill.dataset.off = on ? '0' : '1';
+    pill.title = on
+      ? '点击关闭：不再查棉花性状数据库'
+      : '点击开启：提问时自动查实验室棉花性状数据库（4 年 Excel）';
   }
 
   function mountSearchPill() {
@@ -122,11 +140,21 @@
     });
     paint(pill);
 
+    var dataPill = document.createElement('button');
+    dataPill.id = 'lab-data-pill';
+    dataPill.type = 'button';
+    dataPill.addEventListener('click', function () {
+      setDataOn(!dataOn());
+      paintData(dataPill);
+    });
+    paintData(dataPill);
+
     var hint = document.createElement('span');
     hint.id = 'lab-search-hint';
-    hint.textContent = '开启后回答会附网页来源';
+    hint.textContent = '联网搜索默认开；数据查询开启后才会查性状库';
 
     row.appendChild(pill);
+    row.appendChild(dataPill);
     row.appendChild(hint);
     box.parentElement.insertBefore(row, box.nextSibling);
   }
