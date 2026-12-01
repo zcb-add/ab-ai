@@ -1,0 +1,158 @@
+/* ============================================================
+   智慧务农 · 实验室 AI 知识库  —— Open WebUI 主题
+   通过 Node 代理注入，不改 Open WebUI 源码，升级不丢。
+   ============================================================ */
+
+/* 1) 整体配色：覆盖 Open WebUI 的 --app-bg / --app-fg 两个根变量 */
+html:not(.dark) {
+  --app-bg: #f4faf6 !important;
+  --app-fg: #16281f !important;
+}
+html.dark {
+  --app-bg: #0e1512 !important;
+  --app-fg: #e6f0e9 !important;
+}
+
+html.lab-theme {
+  --lab-900: #1b4332;
+  --lab-700: #2d6a4f;
+  --lab-500: #40916c;
+  --lab-300: #95d5b2;
+  --lab-100: #d8f3dc;
+  --lab-gold: #e9c46a;
+}
+
+/* 2) 登录页背景 */
+#auth-page {
+  background:
+    radial-gradient(900px 420px at 12% -8%, #dff3e6 0%, rgba(223, 243, 230, 0) 62%),
+    radial-gradient(820px 380px at 108% 8%, #e8f6ec 0%, rgba(232, 246, 236, 0) 58%),
+    repeating-linear-gradient(135deg, rgba(45, 106, 79, 0.03) 0 14px, rgba(45, 106, 79, 0) 14px 28px),
+    #f7fbf8 !important;
+}
+html.dark #auth-page {
+  background:
+    radial-gradient(900px 420px at 12% -8%, rgba(64, 145, 108, 0.22) 0%, rgba(64, 145, 108, 0) 62%),
+    radial-gradient(820px 380px at 108% 8%, rgba(45, 106, 79, 0.18) 0%, rgba(45, 106, 79, 0) 58%),
+    #0e1512 !important;
+}
+
+/* 3) 登录卡片 */
+#auth-page::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 220px;
+  background: url('/lab-theme/field.svg') center bottom / cover no-repeat;
+  opacity: 0.28;
+  pointer-events: none;
+}
+html.dark #auth-page::after { opacity: 0.16; }
+
+#lab-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto 22px;
+  text-align: center;
+}
+#lab-hero img {
+  width: 76px;
+  height: 76px;
+  border-radius: 22px;
+  box-shadow: 0 10px 26px rgba(27, 67, 50, 0.18);
+}
+#lab-hero h1 {
+  margin: 8px 0 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: 0.4px;
+  color: #1b4332;
+}
+#lab-hero p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #52796f;
+  letter-spacing: 0.3px;
+}
+html.dark #lab-hero h1 { color: #d8f3dc; }
+html.dark #lab-hero p { color: #95b8a6; }
+
+#auth-login-card {
+  background: rgba(255, 255, 255, 0.82) !important;
+  border: 1px solid rgba(45, 106, 79, 0.1);
+  border-radius: 20px;
+  padding: 26px 24px 22px !important;
+  box-shadow: 0 18px 48px rgba(27, 67, 50, 0.1);
+  backdrop-filter: blur(10px);
+}
+html.dark #auth-login-card {
+  background: rgba(22, 34, 28, 0.85) !important;
+  border-color: rgba(149, 213, 178, 0.14);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+}
+
+#auth-login-card input {
+  border: 1px solid rgba(45, 106, 79, 0.18) !important;
+  border-radius: 10px !important;
+  padding: 10px 12px !important;
+  background: #fbfefc !important;
+  margin-top: 4px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+html.dark #auth-login-card input {
+  background: #131c17 !important;
+  border-color: rgba(149, 213, 178, 0.2) !important;
+}
+#auth-login-card input:focus {
+  border-color: #40916c !important;
+  box-shadow: 0 0 0 3px rgba(64, 145, 108, 0.18) !important;
+}
+
+/* 4) 主按钮统一成田野绿 */
+#auth-login-card button[type='submit'],
+button.bg-black,
+button[class*='bg-black'] {
+  background: linear-gradient(135deg, #2d6a4f, #40916c) !important;
+  color: #ffffff !important;
+  border-radius: 10px !important;
+  border: none !important;
+  box-shadow: 0 6px 16px rgba(45, 106, 79, 0.22);
+}
+#auth-login-card button[type='submit']:hover,
+button.bg-black:hover {
+  filter: brightness(1.06);
+}
+
+/* 5) 全局字体与选中色 */
+html.lab-theme body {
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+}
+html.lab-theme ::selection {
+  background: rgba(149, 213, 178, 0.55);
+}
+
+/* 6) 滚动条 */
+html.lab-theme ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.lab-theme ::-webkit-scrollbar-thumb {
+  background: rgba(45, 106, 79, 0.25);
+  border-radius: 8px;
+}
+html.lab-theme ::-webkit-scrollbar-thumb:hover { background: rgba(45, 106, 79, 0.4); }
+
+/* 7) 页脚水印 */
+html.lab-theme body::after {
+  content: '智慧务农 · 实验室自建 AI 知识库';
+  position: fixed;
+  right: 14px;
+  bottom: 10px;
+  font-size: 11px;
+  letter-spacing: 0.4px;
+  color: rgba(45, 106, 79, 0.45);
+  pointer-events: none;
+  z-index: 5;
+}
+html.dark.lab-theme body::after { color: rgba(149, 213, 178, 0.35); }

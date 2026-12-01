@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2D6A4F"/>
+      <stop offset="100%" stop-color="#52B788"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#B7E4C7"/>
+      <stop offset="100%" stop-color="#F4F9F4"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="92" height="92" rx="24" fill="url(#g)"/>
+  <!-- circuit traces -->
+  <g stroke="#D8F3DC" stroke-width="1.6" stroke-linecap="round" opacity=".55" fill="none">
+    <path d="M14 66h10l6-6"/>
+    <path d="M14 34h8l8 8"/>
+    <path d="M82 62h-9l-5-5"/>
+    <path d="M82 40h-8l-9 9"/>
+    <circle cx="14" cy="66" r="2.2" fill="#D8F3DC" stroke="none"/>
+    <circle cx="14" cy="34" r="2.2" fill="#D8F3DC" stroke="none"/>
+    <circle cx="82" cy="62" r="2.2" fill="#D8F3DC" stroke="none"/>
+    <circle cx="82" cy="40" r="2.2" fill="#D8F3DC" stroke="none"/>
+  </g>
+  <!-- sprout -->
+  <path d="M48 72V46" stroke="#F4F9F4" stroke-width="4" stroke-linecap="round"/>
+  <path d="M48 52c0-11 8-19 19-19 0 11-8 19-19 19z" fill="url(#leaf)"/>
+  <path d="M48 60c0-9-7-16-16-16 0 9 7 16 16 16z" fill="url(#leaf)" opacity=".85"/>
+  <!-- soil -->
+  <path d="M32 74h32" stroke="#95D5B2" stroke-width="3.4" stroke-linecap="round"/>
+</svg>

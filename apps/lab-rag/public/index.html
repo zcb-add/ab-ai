@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实验室知识库</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">📚</span>
+    <div>
+      <h1>实验室知识库</h1>
+      <p class="sub" id="model-line">本地模型 · 数据不出本机</p>
+    </div>
+  </div>
+  <span id="health" class="pill">检测中…</span>
+</header>
+
+<main>
+  <section class="card ask-card">
+    <form id="ask-form">
+      <input id="question" placeholder="问点什么，例如：离心机的使用注意事项是什么？" autocomplete="off">
+      <button class="btn primary" type="submit">提问</button>
+    </form>
+    <div id="answer" class="answer" hidden></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>资料库</h2>
+      <span id="stats" class="muted"></span>
+    </div>
+    <div id="dropzone" class="dropzone">
+      <input id="file-input" type="file" multiple hidden>
+      <p><strong>点击或拖拽上传资料</strong></p>
+      <p class="muted">支持 txt / md / csv / json / html / docx，会自动切分并向量化</p>
+    </div>
+    <div id="docs" class="list"></div>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

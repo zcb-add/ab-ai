@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实验室共享站</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧪</text></svg>">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">🧪</span>
+    <div>
+      <h1 id="site-title">实验室共享站</h1>
+      <p class="sub">局域网内可用 · 无需登录即可提交</p>
+    </div>
+  </div>
+  <div class="actions">
+    <span class="pill online" title="服务运行中">● 在线</span>
+    <button id="admin-btn" class="btn ghost">管理</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="submit">登记</button>
+  <button class="tab" data-tab="records">记录</button>
+  <button class="tab" data-tab="files">资料</button>
+</nav>
+
+<main>
+  <!-- 登记 -->
+  <section id="panel-submit" class="panel active">
+    <div class="card">
+      <h2>提交一条登记</h2>
+      <form id="item-form" autocomplete="off">
+        <div class="row">
+          <label>
+            <span>姓名 <i>*</i></span>
+            <input name="name" maxlength="60" required placeholder="你的名字">
+          </label>
+          <label>
+            <span>联系方式</span>
+            <input name="contact" maxlength="100" placeholder="手机 / 微信 / 邮箱（选填）">
+          </label>
+        </div>
+        <label>
+          <span>标题</span>
+          <input name="title" maxlength="120" placeholder="一句话概括（选填）">
+        </label>
+        <label>
+          <span>内容 <i>*</i></span>
+          <textarea name="content" rows="5" maxlength="5000" required placeholder="需要登记的事项、实验记录、问题描述…"></textarea>
+        </label>
+        <div class="form-footer">
+          <button type="submit" class="btn primary">提交</button>
+          <span class="hint">提交后可在「记录」中查看</span>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 记录 -->
+  <section id="panel-records" class="panel">
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="搜索姓名、标题或内容…">
+      <span id="record-count" class="muted"></span>
+    </div>
+    <div id="records" class="list"></div>
+  </section>
+
+  <!-- 资料 -->
+  <section id="panel-files" class="panel">
+    <div id="dropzone" class="dropzone">
+      <input id="file-input" type="file" multiple hidden>
+      <p><strong>点击选择文件</strong> 或把文件拖到这里</p>
+      <p class="muted">单文件上限 500 MB · 上传后可在此下载</p>
+    </div>
+    <div id="upload-list" class="upload-list"></div>
+    <div class="toolbar">
+      <span id="file-count" class="muted"></span>
+    </div>
+    <div id="files" class="list"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span id="foot-title">实验室共享站</span> · 数据保存在本机 <code>data/lab.db</code>
+</footer>
+
+<!-- 管理弹窗 -->
+<div id="modal" class="modal" hidden>
+  <div class="modal-card">
+    <h2 id="modal-title">管理员登录</h2>
+    <div id="modal-login">
+      <p class="muted">登录后可删除记录和文件、修改密码。</p>
+      <form id="login-form">
+        <input id="login-password" type="password" placeholder="管理员密码" required>
+        <button class="btn primary" type="submit">登录</button>
+      </form>
+      <p id="login-error" class="error"></p>
+    </div>
+    <div id="modal-admin" hidden>
+      <p class="ok-line">✓ 已登录为管理员</p>
+      <form id="password-form">
+        <input id="new-password" type="password" placeholder="设置新密码（至少 6 位）" minlength="6" required>
+        <button class="btn" type="submit">修改密码</button>
+      </form>
+      <p id="password-msg" class="muted"></p>
+      <button id="logout-btn" class="btn ghost danger">退出登录</button>
+    </div>
+    <button id="modal-close" class="btn ghost close">关闭</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "lab-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "对外网关：8083 反向代理到 Open WebUI(8080)，并注入智慧务农主题",
+  "main": "proxy.mjs",
+  "scripts": {
+    "start": "node proxy.mjs 8083 8080"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

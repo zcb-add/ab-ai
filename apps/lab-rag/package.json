@@ -1,0 +1,19 @@
+{
+  "name": "lab-rag",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "本地知识库：文档切块、bge-m3 向量化、检索与带引用问答（依赖 Ollama）",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs 18082",
+    "ingest": "node rag.mjs ingest",
+    "search": "node rag.mjs search",
+    "ask": "node rag.mjs ask",
+    "stats": "node rag.mjs stats",
+    "reindex": "node rag.mjs reindex"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,0 +1,32 @@
+# 运行时数据与本地环境，不纳入版本管理
+data/
+logs/
+backups/
+
+# 依赖与便携运行时（体积大，按需下载，不入库）
+node_modules/
+tools/
+uv/
+
+# Open WebUI 本体与模型仓库（不属于本项目源码）
+open-webui/
+ollama-models/
+
+# 数据库与模型文件
+*.db
+*.db-shm
+*.db-wal
+*.blob
+*.gguf
+
+# 环境变量与密钥
+.env
+.env.local
+*.key
+admin-token.txt
+.webui_secret_key
+
+# 截图与临时产物
+*.log
+screenshot-*.png
+preview-*.png

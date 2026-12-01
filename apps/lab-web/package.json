@@ -1,0 +1,14 @@
+{
+  "name": "lab-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "实验室登记站：表单登记、记录查询、文件上传下载",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs 18080"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
