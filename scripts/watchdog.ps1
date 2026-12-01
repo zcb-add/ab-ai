@@ -12,6 +12,17 @@ function Write-Log($msg) {
     Add-Content -Path $log -Value $line -Encoding UTF8
 }
 
+# 开机保护期：五个服务任务是错峰启动的（延迟 10~120 秒），
+# 如果看门狗开机就开始查，会把"还没到启动时间"误判成"挂了"并强行重启。
+$bootTime = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+$uptime = (Get-Date) - $bootTime
+$guardSeconds = 240
+if ($uptime.TotalSeconds -lt $guardSeconds) {
+    $wait = [int]($guardSeconds - $uptime.TotalSeconds)
+    Write-Log ("开机 {0:N0} 秒，处于保护期，等待 {1} 秒后再检查" -f $uptime.TotalSeconds, $wait)
+    Start-Sleep -Seconds $wait
+}
+
 # 日志超过 2 MB 就截断，避免无限增长
 if (Test-Path $log) {
     $size = (Get-Item $log).Length
