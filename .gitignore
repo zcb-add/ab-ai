@@ -27,6 +27,10 @@ ollama-models/
 admin-token.txt
 .webui_secret_key
 
+# 账号名单（含真实姓名，绝不入库）
+accounts.csv
+accounts-*.csv
+
 # 截图与临时产物
 *.log
 screenshot-*.png
