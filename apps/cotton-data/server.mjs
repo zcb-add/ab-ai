@@ -148,10 +148,90 @@ function runSQL(sql) {
 
 /* ---------- 路由 ---------- */
 
+const COTTON_MODEL_ID = process.env.COTTON_MODEL_ID || 'cotton-ask';
+
+/** OpenAI 兼容：把 chat 请求转成一次问数 */
+async function handleOpenAIChat(req, res) {
+  const body = await readJSON(req);
+  const messages = Array.isArray(body.messages) ? body.messages : [];
+  const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+  const question = String(lastUser?.content || '').trim();
+
+  let answer = '请直接问我数据问题，例如：2022 年衣分最高的 5 个品种。';
+  if (question) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${PORT}/api/ask`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question }),
+      });
+      const data = await r.json();
+      answer = data.answer || data.error || '查询失败';
+      if (data.sql) answer += `\n\n---\n生成的 SQL：\n\`\`\`sql\n${data.sql}\n\`\`\``;
+    } catch (err) {
+      answer = `查询服务异常：${err.message}`;
+    }
+  }
+
+  const created = Math.floor(Date.now() / 1000);
+  const id = `cotton-${created}`;
+
+  if (body.stream) {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    });
+    const chunk = (delta, finish = null) =>
+      `data: ${JSON.stringify({
+        id,
+        object: 'chat.completion.chunk',
+        created,
+        model: COTTON_MODEL_ID,
+        choices: [{ index: 0, delta, finish_reason: finish }],
+      })}\n\n`;
+    res.write(chunk({ role: 'assistant' }));
+    res.write(chunk({ content: answer }));
+    res.write(chunk({}, 'stop'));
+    res.write('data: [DONE]\n\n');
+    return res.end();
+  }
+
+  return json(res, 200, {
+    id,
+    object: 'chat.completion',
+    created,
+    model: COTTON_MODEL_ID,
+    choices: [
+      { index: 0, message: { role: 'assistant', content: answer }, finish_reason: 'stop' },
+    ],
+    usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+  });
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
 
   try {
+    // ---- OpenAI 兼容层（供 Open WebUI 当作模型接入）----
+    if (url.pathname === '/v1/models') {
+      return json(res, 200, {
+        object: 'list',
+        data: [
+          {
+            id: COTTON_MODEL_ID,
+            object: 'model',
+            created: Math.floor(Date.now() / 1000),
+            owned_by: 'lab',
+            name: '棉花数据助手',
+          },
+        ],
+      });
+    }
+    if ((url.pathname === '/v1/chat/completions' || url.pathname === '/chat/completions') && req.method === 'POST') {
+      return handleOpenAIChat(req, res);
+    }
+
     if (url.pathname === '/api/health') {
       return json(res, 200, { ok: true, db: DB_PATH, model: MODEL });
     }

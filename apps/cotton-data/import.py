@@ -18,9 +18,22 @@ from datetime import datetime
 
 import openpyxl
 
-SRC_DIR = r"F:\知识库"
+SRC_CANDIDATES = [r"D:\lab-ai\knowledge", r"F:\知识库"]
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 DB_PATH = os.path.join(OUT_DIR, "cotton.db")
+
+
+def pick_src_dir():
+    """优先用项目内的副本，找不到再回退到 F 盘原始目录"""
+    for path in SRC_CANDIDATES:
+        if not os.path.isdir(path):
+            continue
+        if any(f.endswith(".xlsx") for f in os.listdir(path)):
+            return path
+    return SRC_CANDIDATES[-1]
+
+
+SRC_DIR = pick_src_dir()
 
 # 中文列名 -> 英文字段名（生成 SQL 时更好用）
 FIELD_MAP = {

@@ -69,6 +69,9 @@ setInterval(() => {
 const THEME_DIR = process.env.LAB_THEME_DIR || 'D:\\lab-ai\\theme';
 const FORCE_WEB_SEARCH = (process.env.FORCE_WEB_SEARCH || '1') !== '0';
 
+// 这些模型不注入联网搜索（数据查询类，注入会先跑一遍网页检索）
+const SKIP_WEB_SEARCH_MODELS = ['cotton-ask'];
+
 // 模型白名单：只让界面看到列表里的模型（比如把向量模型 bge-m3 藏起来，
 // 避免同学选中后报错）。文件内容是一个 JSON 数组，为空数组表示全部隐藏，
 // 文件不存在或解析失败表示不过滤。改完刷新页面即生效，不需要重启。
@@ -137,6 +140,11 @@ function forceWebSearch(buf) {
   try {
     const body = JSON.parse(buf.toString('utf8'));
     if (!body || typeof body !== 'object') return buf;
+    // 数据查询类模型不需要联网搜索，注入反而会先跑一遍网页检索、拖慢几十秒
+    const model = String(body.model || '');
+    if (SKIP_WEB_SEARCH_MODELS.some((m) => model === m || model.startsWith(m + ':'))) {
+      return buf;
+    }
     body.features = { ...(body.features || {}), web_search: true };
     return Buffer.from(JSON.stringify(body), 'utf8');
   } catch {

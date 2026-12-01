@@ -7,6 +7,8 @@ backups/
 node_modules/
 tools/
 uv/
+__pycache__/
+*.pyc
 
 # Open WebUI 本体与模型仓库（不属于本项目源码）
 open-webui/
@@ -30,6 +32,12 @@ admin-token.txt
 # 账号名单（含真实姓名，绝不入库）
 accounts.csv
 accounts-*.csv
+
+# 原始数据文件（体积大，不入库；数据库由 import.py 生成）
+*.jpg
+*.jpeg
+*.xlsx
+knowledge/1000份*/
 
 # 截图与临时产物
 *.log
