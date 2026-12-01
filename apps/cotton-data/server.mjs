@@ -24,6 +24,7 @@ import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existsSync, statSync, createReadStream } from 'node:fs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DB_PATH = join(HERE, 'data', 'cotton.db');
@@ -146,7 +147,90 @@ function runSQL(sql) {
   return { rows: rows.slice(0, MAX_ROWS), truncated: rows.length > MAX_ROWS };
 }
 
+/* ---------- 图片：品种 → 照片 ---------- */
+
+const PHOTO_ROOT = process.env.COTTON_PHOTO_DIR || 'D:\\lab-ai\\knowledge';
+const PHOTO_PARTS = {
+  plant: '1000份资源材料重复鉴定-植株',
+  flower: '1000份资源材料重复鉴定-花',
+  boll: '1000份资源材料重复鉴定-铃',
+};
+const PART_CN = { plant: '植株', flower: '花', boll: '铃' };
+
+function photoPath(part, seq) {
+  const dir = PHOTO_PARTS[part];
+  if (!dir || !Number.isInteger(seq) || seq <= 0) return null;
+  return join(PHOTO_ROOT, dir, `${PART_CN[part]} (${seq}).jpg`);
+}
+
+/** 按品种名查它在各年的序号，进而定位照片 */
+function findPhotos(variety, year) {
+  const sql = year
+    ? 'SELECT year, seq, variety FROM traits WHERE variety = ? AND year = ? ORDER BY year DESC'
+    : 'SELECT year, seq, variety FROM traits WHERE variety = ? ORDER BY year DESC';
+  const rows = year ? db.prepare(sql).all(variety, Number(year)) : db.prepare(sql).all(variety);
+  return rows.map((r) => ({
+    year: r.year,
+    seq: r.seq,
+    photos: {
+      plant: `/photos/plant/${r.seq}`,
+      flower: `/photos/flower/${r.seq}`,
+      boll: `/photos/boll/${r.seq}`,
+    },
+  }));
+}
+
 /* ---------- 路由 ---------- */
+
+function photoGalleryHTML(variety) {
+  const entries = variety ? findPhotos(variety) : [];
+  const cards = entries
+    .map(
+      (e) => `
+      <div class="card">
+        <h3>${e.year} 年 · 序号 ${e.seq}</h3>
+        <div class="row">
+          <figure><img src="${e.photos.plant}" loading="lazy" alt="植株"><figcaption>植株</figcaption></figure>
+          <figure><img src="${e.photos.flower}" loading="lazy" alt="花"><figcaption>花</figcaption></figure>
+          <figure><img src="${e.photos.boll}" loading="lazy" alt="铃"><figcaption>铃</figcaption></figure>
+        </div>
+      </div>`,
+    )
+    .join('');
+
+  const body = variety
+    ? entries.length
+      ? cards
+      : `<p class="empty">没有找到品种「${variety}」的照片记录，检查一下名称是否和 Excel 里一致。</p>`
+    : '<p class="empty">输入品种名称，例如：希普6</p>';
+
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>品种档案 · 棉花性状库</title>
+<style>
+ body{font-family:system-ui,"Microsoft YaHei";max-width:900px;margin:5vh auto;padding:0 18px;line-height:1.7;color:#16281f;background:#f7fbf8}
+ h2{color:#1b4332}
+ form{display:flex;gap:10px;margin:18px 0}
+ input{flex:1;padding:10px 14px;font-size:15px;border:1px solid #cfe3d6;border-radius:10px}
+ button{padding:10px 20px;border:0;border-radius:10px;background:#2d6a4f;color:#fff;font-size:15px;cursor:pointer}
+ .card{background:#fff;border:1px solid #dbe9e0;border-radius:14px;padding:14px 16px;margin:16px 0;box-shadow:0 2px 10px rgba(27,67,50,.05)}
+ .card h3{margin:0 0 10px;font-size:15px;color:#2d6a4f}
+ .row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+ figure{margin:0;text-align:center}
+ img{width:100%;border-radius:10px;display:block;background:#eef}
+ figcaption{font-size:12.5px;color:#63796e;margin-top:4px}
+ .empty{color:#63796e;text-align:center;padding:30px 0}
+</style></head><body>
+<h2>品种档案</h2>
+<p>输入品种名，查看该品种在试验中的植株、花、铃照片（与性状表按「序号」对应）。</p>
+<form method="get" action="/photos">
+  <input name="variety" value="${variety.replace(/"/g, '&quot;')}" placeholder="例如：希普6" autofocus>
+  <button>查询</button>
+</form>
+${body}
+</body></html>`;
+}
+
 
 const COTTON_MODEL_ID = process.env.COTTON_MODEL_ID || 'cotton-ask';
 
@@ -275,7 +359,34 @@ const server = createServer(async (req, res) => {
     }
 
     if (url.pathname === '/api/health') {
-      return json(res, 200, { ok: true, db: DB_PATH, model: MODEL });
+      return json(res, 200, { ok: true, db: DB_PATH, model: MODEL, photos: PHOTO_ROOT });
+    }
+
+    // 品种 → 照片
+    if (url.pathname === '/api/photos') {
+      const variety = (url.searchParams.get('variety') || '').trim();
+      if (!variety) return json(res, 400, { error: '需要 variety 参数' });
+      const year = url.searchParams.get('year');
+      return json(res, 200, { variety, entries: findPhotos(variety, year) });
+    }
+
+    // 图片文件
+    const photoMatch = url.pathname.match(/^\/photos\/(plant|flower|boll)\/(\d+)$/);
+    if (photoMatch) {
+      const file = photoPath(photoMatch[1], Number(photoMatch[2]));
+      if (!file || !existsSync(file)) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('照片不存在');
+      }
+      const st = statSync(file);
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': st.size, 'Cache-Control': 'public, max-age=86400' });
+      return createReadStream(file).pipe(res);
+    }
+
+    if (url.pathname === '/photos') {
+      const variety = (url.searchParams.get('variety') || '').trim();
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(photoGalleryHTML(variety));
     }
 
     if (url.pathname === '/api/schema') {
