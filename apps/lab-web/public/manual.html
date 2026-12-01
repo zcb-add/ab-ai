@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使用手册 · 智慧务农 AI 知识库</title>
+<style>
+  :root{
+    --g1:#1b4332; --g2:#2d6a4f; --g3:#40916c; --g4:#95d5b2;
+    --paper:#f7fbf8; --card:#fff; --line:#dbe9e0; --ink:#16281f; --muted:#63796e;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:
+      radial-gradient(900px 400px at 10% -8%, #e3f4ea 0%, transparent 60%),
+      var(--paper);
+    color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    line-height:1.75; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:820px; margin:0 auto; padding:36px 22px 80px}
+  header{display:flex; align-items:center; gap:14px; margin-bottom:8px}
+  header img{width:56px; height:56px; border-radius:16px; box-shadow:0 8px 22px rgba(27,67,50,.18)}
+  h1{font-size:24px; margin:0}
+  .sub{color:var(--muted); font-size:13px; margin:2px 0 0}
+  .nav{display:flex; gap:8px; flex-wrap:wrap; margin:22px 0 26px}
+  .nav a{
+    text-decoration:none; color:var(--g2); font-size:13px;
+    border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 13px;
+  }
+  .nav a:hover{border-color:var(--g3)}
+  section{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px 24px; margin-bottom:18px; box-shadow:0 2px 10px rgba(27,67,50,.04)}
+  h2{font-size:17px; margin:0 0 14px; color:var(--g1)}
+  h3{font-size:14.5px; margin:18px 0 6px; color:var(--g2)}
+  p{margin:8px 0}
+  ol,ul{margin:8px 0; padding-left:22px}
+  li{margin:5px 0}
+  code{background:#eef6f0; border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-size:13px}
+  .url{font-size:16px; font-weight:600; color:var(--g2); word-break:break-all}
+  .box{background:#f2f9f4; border-left:3px solid var(--g4); border-radius:0 10px 10px 0; padding:10px 14px; margin:12px 0; font-size:14px}
+  .warn{background:#fff7ed; border-left-color:#f0a04b}
+  table{width:100%; border-collapse:collapse; font-size:14px; margin:10px 0}
+  th,td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top}
+  th{color:var(--muted); font-weight:600; font-size:13px}
+  .pill{display:inline-block; padding:2px 10px; border-radius:999px; font-size:12.5px; background:#e8f5ec; color:var(--g2); border:1px solid var(--line)}
+  footer{color:var(--muted); font-size:12.5px; text-align:center; margin-top:28px}
+  @media print{
+    body{background:#fff}
+    section{box-shadow:none; break-inside:avoid}
+    .nav{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <img src="/logo.svg" alt="" onerror="this.style.display='none'">
+    <div>
+      <h1>使用手册</h1>
+      <p class="sub">智慧务农 · 实验室 AI 知识库</p>
+    </div>
+  </header>
+
+  <nav class="nav">
+    <a href="#start">① 开始使用</a>
+    <a href="#ask">② 怎么提问</a>
+    <a href="#kb">③ 用知识库</a>
+    <a href="#search">④ 联网搜索</a>
+    <a href="#faq">⑤ 常见问题</a>
+    <a href="#rules">⑥ 使用约定</a>
+  </nav>
+
+  <section id="start">
+    <h2>① 开始使用</h2>
+    <p>用浏览器打开这个地址（手机、电脑都行，只要连着校园网）：</p>
+    <p class="url">http://10.110.229.130:8083</p>
+    <p>然后输入管理员发给你的账号和初始密码：</p>
+    <table>
+      <tr><th>账号</th><td>形如 <code>lab07@lab</code>（完整输入，包含 @lab）</td></tr>
+      <tr><th>初始密码</th><td><code>Lab@2026</code></td></tr>
+    </table>
+    <div class="box">第一次登录后建议在「设置 → 账号」里改掉密码。忘了密码找管理员重置，数据不会丢。</div>
+  </section>
+
+  <section id="ask">
+    <h2>② 怎么提问</h2>
+    <ol>
+      <li>点左上角「新对话」</li>
+      <li>在输入框里写问题，按回车发送</li>
+      <li>等几秒，回答会一段段出现</li>
+    </ol>
+    <h3>提问的小技巧</h3>
+    <ul>
+      <li>说清楚背景，比一句话更有效：「我是大二的，想了解番茄苗期施肥，浓度大概多少合适？」</li>
+      <li>需要它按格式输出就直说：「用表格列出三种常见病虫害和对应药剂」</li>
+      <li>回答不满意，可以接着追问，它会记住上下文</li>
+    </ul>
+  </section>
+
+  <section id="kb">
+    <h2>③ 用知识库（回答基于实验室资料）</h2>
+    <p>知识库里是实验室自己整理的资料。让它基于这些资料回答，比模型自己"回忆"更准。</p>
+    <ol>
+      <li>点输入框左边的 <code>+</code></li>
+      <li>在菜单里选「知识库」，勾上管理员建的库（比如「实验室资料库」）</li>
+      <li>照常提问，回答里会带【资料 1】这样的引用编号</li>
+    </ol>
+    <div class="box">引用编号对不上、答非所问，通常说明资料里没有这个内容——那就直接问，或者让管理员补资料。</div>
+
+    <h3>只想问自己的一份文件？</h3>
+    <p>不用进知识库：点 <code>+</code> → 「上传文件」，把文件传进当前对话，然后针对它提问。这份文件只在这个对话里有效，不会进公共库。</p>
+  </section>
+
+  <section id="search">
+    <h2>④ 联网搜索</h2>
+    <p>输入框下方有一个 <span class="pill">🌐 联网搜索 已开</span> 的胶囊，默认是开的。</p>
+    <table>
+      <tr><th>开着</th><td>回答前会先去网上搜，回答里带网页来源链接，适合问新闻、政策、最新技术</td></tr>
+      <tr><th>点一下关闭</th><td>只用本地资料和模型自身知识，适合问规范、原理、内部资料</td></tr>
+    </table>
+    <div class="box warn">开着联网时，你的问题会发送到外部搜索服务。不要把涉密内容放进去。</div>
+  </section>
+
+  <section id="faq">
+    <h2>⑤ 常见问题</h2>
+    <h3>打不开网页</h3>
+    <p>先确认连的是校园网（<code>xju_5.8G</code>），再确认地址是 <code>http://10.110.229.130:8083</code>，注意是 <strong>http</strong> 不是 https，端口是 <strong>8083</strong> 不是 8080。</p>
+
+    <h3>登录提示密码错误</h3>
+    <p>确认账号输全了（<code>lab07@lab</code>，别漏 <code>@lab</code>）。连续错太多次会被临时限制 1 分钟。还不行就找管理员重置。</p>
+
+    <h3>模型下拉里只有一个模型</h3>
+    <p>正常，实验室只开放了 <code>qwen3:14b</code>，其他模型是后台用的，不对外。</p>
+
+    <h3>回答很慢</h3>
+    <p>14B 模型在你的显存上跑，一般几秒到十几秒。如果明显变慢，可能有人在同时用——等一会儿或错峰。</p>
+
+    <h3>它说"资料里没有相关内容"</h3>
+    <p>这是好事，说明它没瞎编。换个问法，或让管理员把相关资料加进知识库。</p>
+  </section>
+
+  <section id="rules">
+    <h2>⑥ 使用约定</h2>
+    <ul>
+      <li><strong>一人一号</strong>，不要共用或转借账号</li>
+      <li>不要上传涉密、他人隐私、大体积视频</li>
+      <li>知识库的内容由管理员统一维护，个人资料请用「聊天内上传」</li>
+      <li>发现回答明显错误，告诉管理员，方便补资料或调参数</li>
+    </ul>
+  </section>
+
+  <footer>
+    智慧务农 · 实验室自建 AI 知识库 ｜ 本机部署，数据不出校园网<br>
+    管理员操作手册见 <code>D:\lab-ai\docs\使用手册.md</code>
+  </footer>
+</div>
+</body>
+</html>
