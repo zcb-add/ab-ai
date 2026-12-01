@@ -30,7 +30,20 @@
 import http from 'node:http';
 import net from 'node:net';
 import { readFile, stat } from 'node:fs/promises';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
+
+// 网关自身的诊断日志（任务以 SYSTEM 运行，控制台输出看不到，必须落盘）
+const GATEWAY_LOG = process.env.LAB_GATEWAY_LOG || 'D:\\lab-ai\\logs\\gateway.log';
+function glog(msg) {
+  const line = `[${new Date().toISOString()}] ${msg}`;
+  try {
+    mkdirSync('D:\\lab-ai\\logs', { recursive: true });
+    appendFileSync(GATEWAY_LOG, line + '\n');
+  } catch {
+    /* 日志失败不影响转发 */
+  }
+}
 
 const PORT = Number(process.argv[2] || 8083);
 const TARGET = Number(process.argv[3] || 8080);
@@ -166,11 +179,39 @@ function lastUserText(body) {
 }
 
 /**
+ * 浏览器端聊天时 messages 常常是空的：前端只发 chat_id，
+ * 真正的问题文本存在 Open WebUI 的库里。这里反查最后一条用户消息。
+ */
+async function lastUserTextViaChatId(chatId, authHeader) {
+  if (!chatId || !authHeader) return '';
+  try {
+    const res = await fetch(`http://${TARGET_HOST}:${TARGET}/api/v1/chats/${chatId}`, {
+      headers: { authorization: authHeader },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return '';
+    const chat = await res.json();
+    const container = chat?.chat ?? chat;
+    const raw = container?.messages;
+    if (!raw) return '';
+
+    const list = Array.isArray(raw) ? raw : Object.values(raw);
+    const users = list.filter((m) => m && m.role === 'user' && m.content);
+    if (!users.length) return '';
+    const pick = users[users.length - 1];
+    const c = pick.content;
+    return typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => p?.text || '').join(' ') : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
  * 统一改写聊天请求体：
  *   1) 需要时注入 features.web_search（联网搜索）
  *   2) cookie 打开「数据查询」时，先查棉花库，把结果作为 system 上下文塞进对话
  */
-async function transformChatBody(raw, { searchOff, dataOn }) {
+async function transformChatBody(raw, { searchOff, dataOn, auth }) {
   let body;
   try {
     body = JSON.parse(raw.toString('utf8'));
@@ -181,39 +222,15 @@ async function transformChatBody(raw, { searchOff, dataOn }) {
 
   const model = String(body.model || '');
   const isCottonModel = SKIP_WEB_SEARCH_MODELS.some((m) => model === m || model.startsWith(m + ':'));
+  glog(`[chat] model=${model} stream=${!!body.stream} dataOn=${dataOn} searchOff=${searchOff} msgs=${body.messages?.length ?? 0}`);
 
   // 1) 联网搜索开关（数据模型不需要）
   if (FORCE_WEB_SEARCH && !searchOff && !isCottonModel) {
     body.features = { ...(body.features || {}), web_search: true };
   }
 
-  // 2) 数据查询引用
-  if (dataOn && !isCottonModel && !VISION_MODELS.some((m) => model === m || model.startsWith(m + ':'))) {
-    const question = lastUserText(body).trim();
-    // 太短或纯寒暄就不查库了，省一次模型调用
-    const trivial = question.length < 6 || /^(你好|您好|hi|hello|在吗|谢谢|嗯|好的)/i.test(question);
-    if (question && !trivial) {
-      const data = await lookupCottonData(question);
-      if (data && Array.isArray(data.rows) && data.rows.length) {
-        const ctx =
-          `【实验室棉花性状数据查询结果】\n` +
-          `查询口径：${data.note || '按问题自动筛选'}\n` +
-          `实际执行的 SQL：${data.sql}\n` +
-          `结果（最多 ${data.rows.length} 行）：\n${JSON.stringify(data.rows)}\n\n` +
-          `请优先依据上面的数据回答，必要时用表格呈现，并说明数据来自哪一年、口径是什么。` +
-          `如果数据不足以回答，就直接说明。`;
-        body.messages = [{ role: 'system', content: ctx }, ...(body.messages || [])];
-      } else if (data && data.error) {
-        body.messages = [
-          {
-            role: 'system',
-            content: `【数据查询失败】${data.error}\n请告知用户本次数据查询没有成功，并建议换个问法。`,
-          },
-          ...(body.messages || []),
-        ];
-      }
-    }
-  }
+  // 2) 数据查询由 Open WebUI 的 Filter 函数在服务端注入（浏览器请求里 messages 是空的），
+  //    网关只负责通过请求头把开关状态传过去，见下方请求处理里的 x-lab-data。
 
   return Buffer.from(JSON.stringify(body), 'utf8');
 }
@@ -294,6 +311,8 @@ const server = http.createServer(async (req, res) => {
   const searchOff = /(?:^|;\s*)lab_nosearch=1/.test(cookie);
   // 数据查询默认开启，只有显式写入 lab_data=0 才关闭
   const dataOn = !/(?:^|;\s*)lab_data=0/.test(cookie);
+  // 告诉服务端 Filter 是否要查库（网关自己不改写对话内容）
+  headers['x-lab-data'] = dataOn ? '1' : '0';
   if (req.method === 'POST' && isChatRequest(pathname)) {
     // 带图片的聊天请求体积可以很大（base64 后 5~10MB），超限就不改写、直接透传，
     // 否则会读到一半把连接掐断，前端表现为 ECONNRESET
@@ -301,14 +320,17 @@ const server = http.createServer(async (req, res) => {
     if (contentLength > MAX_TRANSFORM_BYTES) {
       body = null;
     } else {
+      const raw = await readBody(req);
+      // 改写失败也必须把原始请求体发出去：请求体已经读走，pip 不回去，
+      // 否则上游会一直等 content-length 字节，表现为请求挂死。
       try {
-        const raw = await readBody(req);
-        body = await transformChatBody(raw, { searchOff, dataOn });
-        headers['content-length'] = String(body.length);
-        delete headers['transfer-encoding'];
-      } catch {
-        body = null;
+        body = await transformChatBody(raw, { searchOff, dataOn, auth: req.headers.authorization });
+      } catch (err) {
+        glog(`[chat] transform failed, passthrough: ${err.message}`);
+        body = raw;
       }
+      headers['content-length'] = String(body.length);
+      delete headers['transfer-encoding'];
     }
   }
 
