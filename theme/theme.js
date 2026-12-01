@@ -87,8 +87,10 @@
     document.cookie = COOKIE + '=' + (off ? '1' : '0') + '; path=/; max-age=31536000; SameSite=Lax';
   }
 
+  /* 数据查询默认开启：这是实验室主要用途，默认就该查库。
+     用户点胶囊写入 cookie lab_data=0 表示主动关闭。 */
   function dataOn() {
-    return ('; ' + document.cookie).indexOf('; ' + DATA_COOKIE + '=1') !== -1;
+    return ('; ' + document.cookie).indexOf('; ' + DATA_COOKIE + '=0') === -1;
   }
 
   function setDataOn(on) {

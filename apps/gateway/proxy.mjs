@@ -72,6 +72,9 @@ const FORCE_WEB_SEARCH = (process.env.FORCE_WEB_SEARCH || '1') !== '0';
 // 这些模型不注入联网搜索（数据查询/视觉模型，注入会先跑一遍网页检索，白白慢几十秒）
 const SKIP_WEB_SEARCH_MODELS = ['cotton-ask', 'qwen2.5vl'];
 
+// 视觉模型不注入数据查询（问照片的时候查库没有意义）
+const VISION_MODELS = ['qwen2.5vl'];
+
 // 模型白名单：只让界面看到列表里的模型（比如把向量模型 bge-m3 藏起来，
 // 避免同学选中后报错）。文件内容是一个 JSON 数组，为空数组表示全部隐藏，
 // 文件不存在或解析失败表示不过滤。改完刷新页面即生效，不需要重启。
@@ -185,9 +188,11 @@ async function transformChatBody(raw, { searchOff, dataOn }) {
   }
 
   // 2) 数据查询引用
-  if (dataOn && !isCottonModel) {
+  if (dataOn && !isCottonModel && !VISION_MODELS.some((m) => model === m || model.startsWith(m + ':'))) {
     const question = lastUserText(body).trim();
-    if (question) {
+    // 太短或纯寒暄就不查库了，省一次模型调用
+    const trivial = question.length < 6 || /^(你好|您好|hi|hello|在吗|谢谢|嗯|好的)/i.test(question);
+    if (question && !trivial) {
       const data = await lookupCottonData(question);
       if (data && Array.isArray(data.rows) && data.rows.length) {
         const ctx =
@@ -287,7 +292,8 @@ const server = http.createServer(async (req, res) => {
   // 页面上两个胶囊各写一个 cookie：lab_nosearch=1 关联网，lab_data=1 开数据查询
   const cookie = String(req.headers.cookie || '');
   const searchOff = /(?:^|;\s*)lab_nosearch=1/.test(cookie);
-  const dataOn = /(?:^|;\s*)lab_data=1/.test(cookie);
+  // 数据查询默认开启，只有显式写入 lab_data=0 才关闭
+  const dataOn = !/(?:^|;\s*)lab_data=0/.test(cookie);
   if (req.method === 'POST' && isChatRequest(pathname)) {
     // 带图片的聊天请求体积可以很大（base64 后 5~10MB），超限就不改写、直接透传，
     // 否则会读到一半把连接掐断，前端表现为 ECONNRESET
