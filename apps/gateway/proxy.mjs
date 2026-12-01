@@ -125,7 +125,9 @@ const server = http.createServer(async (req, res) => {
   const headers = { ...req.headers, host: `${TARGET_HOST}:${TARGET}`, 'accept-encoding': 'identity' };
 
   let body = null;
-  if (FORCE_WEB_SEARCH && req.method === 'POST' && isChatRequest(pathname)) {
+  // 页面上的「联网搜索」胶囊会写 lab_nosearch=1 这个 cookie，看到就跳过注入
+  const searchOff = /(?:^|;\s*)lab_nosearch=1/.test(String(req.headers.cookie || ''));
+  if (FORCE_WEB_SEARCH && !searchOff && req.method === 'POST' && isChatRequest(pathname)) {
     try {
       const raw = await readBody(req);
       body = forceWebSearch(raw);

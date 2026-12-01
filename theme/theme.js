@@ -1,20 +1,20 @@
-/* 智慧务农主题：注入名称、logo、登录页首屏 */
+/* 智慧务农主题：注入名称、logo、登录页首屏、联网搜索常驻开关 */
 (function () {
   'use strict';
 
   var TITLE = '智慧务农 · AI 知识库';
   var HERO_TITLE = '智慧务农 · AI 知识库';
   var HERO_SUB = '实验室自建 · 本地模型 · 数据不出机房';
+  var COOKIE = 'lab_nosearch';
 
   document.documentElement.classList.add('lab-theme');
 
-  /* 标题 */
+  /* ---------- 标题 / favicon ---------- */
   function fixTitle() {
     if (document.title !== TITLE) document.title = TITLE;
   }
   fixTitle();
 
-  /* favicon */
   function fixFavicon() {
     if (document.querySelector('link[data-lab-icon]')) return;
     var link = document.createElement('link');
@@ -26,7 +26,7 @@
   }
   fixFavicon();
 
-  /* 登录页首屏 */
+  /* ---------- 登录页首屏 ---------- */
   function decorateLogin() {
     var card = document.getElementById('auth-login-card');
     if (!card || document.getElementById('lab-hero')) return;
@@ -53,10 +53,10 @@
     }
   }
 
-  /* 侧边栏品牌文字与 logo */
+  /* ---------- 品牌文字与 logo ---------- */
   function decorateBrand() {
     var img = document.querySelectorAll(
-      'img#logo, img[src*="/static/logo"], img[src*="logo.png"], img[src*="logo.svg"], img[src*="/static/favicon"]'
+      'img#logo, img[src*="/static/logo"], img[src*="logo.png"], img[src*="/static/favicon"]'
     );
     for (var i = 0; i < img.length; i++) {
       if (img[i].getAttribute('data-lab-logo')) continue;
@@ -74,13 +74,78 @@
     }
   }
 
+  /* ---------- 联网搜索：常驻胶囊开关 ----------
+   * 搜索默认开启（由网关给每个聊天请求注入 features.web_search=true）。
+   * 点这个胶囊会写一个 cookie，网关看到后就不再注入，从而关掉联网。
+   */
+  function searchOff() {
+    return ('; ' + document.cookie).indexOf('; ' + COOKIE + '=1') !== -1;
+  }
+
+  function setSearchOff(off) {
+    document.cookie = COOKIE + '=' + (off ? '1' : '0') + '; path=/; max-age=31536000; SameSite=Lax';
+  }
+
+  function paint(pill) {
+    var off = searchOff();
+    pill.textContent = off ? '联网搜索 已关' : '联网搜索 已开';
+    pill.dataset.off = off ? '1' : '0';
+    pill.title = off ? '点击开启：回答会自动检索网页并附来源' : '点击关闭：只用本地知识库和模型记忆';
+  }
+
+  function mountSearchPill() {
+    if (document.getElementById('lab-search-pill')) return;
+
+    /* 输入框在 0.13 里是 contenteditable 的 div（tiptap），不是 textarea */
+    var ta = document.querySelector('[contenteditable="true"], textarea');
+    if (!ta) return;
+
+    /* 从输入框往上找「有圆角、够宽」的容器，就是输入框外壳 */
+    var box = ta;
+    for (var i = 0; i < 6 && box && box.parentElement; i++) {
+      var rect = box.getBoundingClientRect();
+      var radius = parseFloat(getComputedStyle(box).borderTopLeftRadius) || 0;
+      if (rect.width > 320 && radius >= 8) break;
+      box = box.parentElement;
+    }
+    if (!box || !box.parentElement) return;
+
+    var row = document.createElement('div');
+    row.id = 'lab-search-row';
+
+    var pill = document.createElement('button');
+    pill.id = 'lab-search-pill';
+    pill.type = 'button';
+    pill.addEventListener('click', function () {
+      setSearchOff(!searchOff());
+      paint(pill);
+    });
+    paint(pill);
+
+    var hint = document.createElement('span');
+    hint.id = 'lab-search-hint';
+    hint.textContent = '开启后回答会附网页来源';
+
+    row.appendChild(pill);
+    row.appendChild(hint);
+    box.parentElement.insertBefore(row, box.nextSibling);
+  }
+
+  /* ---------- 调度 ---------- */
   var scheduled = false;
   function run() {
     if (scheduled) return;
     scheduled = true;
     requestAnimationFrame(function () {
       scheduled = false;
-      try { fixTitle(); decorateLogin(); decorateBrand(); } catch (e) { /* 忽略 */ }
+      try {
+        fixTitle();
+        decorateLogin();
+        decorateBrand();
+        mountSearchPill();
+      } catch (e) {
+        /* 忽略 */
+      }
     });
   }
 

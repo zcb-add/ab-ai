@@ -143,7 +143,59 @@ html.lab-theme ::-webkit-scrollbar-thumb {
 }
 html.lab-theme ::-webkit-scrollbar-thumb:hover { background: rgba(45, 106, 79, 0.4); }
 
-/* 7) 页脚水印 */
+/* 7) 联网搜索常驻开关（输入框下方胶囊） */
+#lab-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 2px 0;
+  padding-left: 2px;
+}
+#lab-search-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: pointer;
+  border: 1px solid rgba(45, 106, 79, 0.25);
+  background: rgba(45, 106, 79, 0.1);
+  color: #2d6a4f;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+#lab-search-pill::before {
+  content: '🌐';
+  font-size: 13px;
+}
+#lab-search-pill[data-off='1'] {
+  background: transparent;
+  border-color: rgba(120, 120, 120, 0.25);
+  color: #8a8a8a;
+}
+#lab-search-pill:hover {
+  border-color: #40916c;
+}
+#lab-search-hint {
+  font-size: 11.5px;
+  color: #7d8f86;
+}
+html.dark #lab-search-pill {
+  color: #95d5b2;
+  border-color: rgba(149, 213, 178, 0.3);
+  background: rgba(149, 213, 178, 0.12);
+}
+html.dark #lab-search-hint {
+  color: #7f958a;
+}
+@media (max-width: 640px) {
+  #lab-search-hint {
+    display: none;
+  }
+}
+
+/* 8) 页脚水印 */
 html.lab-theme body::after {
   content: '智慧务农 · 实验室自建 AI 知识库';
   position: fixed;
