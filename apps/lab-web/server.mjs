@@ -425,7 +425,7 @@ const server = createServer(async (req, res) => {
 
 /* ───────────────────────── 启动 ───────────────────────── */
 
-server.listen(PORT, '::', () => {
+server.listen(PORT, process.env.LAB_BIND || '0.0.0.0', () => {
   const lan = [];
   for (const [name, addrs] of Object.entries(networkInterfaces())) {
     for (const a of addrs || []) {

@@ -36,6 +36,36 @@ const PORT = Number(process.argv[2] || 8083);
 const TARGET = Number(process.argv[3] || 8080);
 const TARGET_HOST = '127.0.0.1';
 
+// 只绑 IPv4：这台机器有公网 IPv6，绑 :: 等于把登录页暴露给整个 IPv6 互联网。
+// 需要 IPv6 时用 LAB_BIND=:: 显式开启。
+const BIND = process.env.LAB_BIND || '0.0.0.0';
+
+// 登录限流：同一 IP 每分钟最多 5 次登录尝试，防撞库
+const LOGIN_WINDOW_MS = 60_000;
+const LOGIN_MAX_ATTEMPTS = 5;
+const loginHits = new Map();
+
+function loginAllowed(ip) {
+  const now = Date.now();
+  const arr = (loginHits.get(ip) || []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  if (arr.length >= LOGIN_MAX_ATTEMPTS) {
+    loginHits.set(ip, arr);
+    return false;
+  }
+  arr.push(now);
+  loginHits.set(ip, arr);
+  return true;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, arr] of loginHits) {
+    const keep = arr.filter((t) => now - t < LOGIN_WINDOW_MS);
+    if (keep.length) loginHits.set(ip, keep);
+    else loginHits.delete(ip);
+  }
+}, 60_000).unref();
+
 const THEME_DIR = process.env.LAB_THEME_DIR || 'D:\\lab-ai\\theme';
 const FORCE_WEB_SEARCH = (process.env.FORCE_WEB_SEARCH || '1') !== '0';
 
@@ -122,6 +152,17 @@ const server = http.createServer(async (req, res) => {
     return serveTheme(res, pathname);
   }
 
+  // 登录接口限流
+  if (req.method === 'POST' && pathname === '/api/v1/auths/signin') {
+    const ip = String(req.socket.remoteAddress || '').replace('::ffff:', '');
+    if (!loginAllowed(ip)) {
+      console.log(`[rate-limit] ${ip} 登录过于频繁，已拦截`);
+      res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ detail: '登录尝试过于频繁，请 1 分钟后再试' }));
+      return;
+    }
+  }
+
   const headers = { ...req.headers, host: `${TARGET_HOST}:${TARGET}`, 'accept-encoding': 'identity' };
 
   let body = null;
@@ -200,8 +241,8 @@ server.on('upgrade', (req, socket, head) => {
   socket.on('error', () => upstream.destroy());
 });
 
-server.listen(PORT, '::', () => {
-  console.log(`网关已启动：http://0.0.0.0:${PORT}/  ->  http://${TARGET_HOST}:${TARGET}`);
+server.listen(PORT, BIND, () => {
+  console.log(`网关已启动：http://${BIND}:${PORT}/  ->  http://${TARGET_HOST}:${TARGET}`);
   console.log(`主题目录：${THEME_DIR}`);
   console.log(`自动联网搜索：${FORCE_WEB_SEARCH ? '开启' : '关闭'}`);
 });

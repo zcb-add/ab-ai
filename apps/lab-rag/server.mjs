@@ -220,7 +220,7 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '::', () => {
+server.listen(PORT, process.env.LAB_BIND || '0.0.0.0', () => {
   console.log(`知识库服务已启动: http://127.0.0.1:${PORT}/`);
   console.log(`管理令牌: ${ADMIN_TOKEN}  (data/admin-token.txt)`);
   console.log(`嵌入模型: ${CONFIG.embedModel}   对话模型: ${CONFIG.chatModel}`);
