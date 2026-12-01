@@ -29,7 +29,7 @@
  */
 import http from 'node:http';
 import net from 'node:net';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 
 const PORT = Number(process.argv[2] || 8083);
@@ -68,6 +68,25 @@ setInterval(() => {
 
 const THEME_DIR = process.env.LAB_THEME_DIR || 'D:\\lab-ai\\theme';
 const FORCE_WEB_SEARCH = (process.env.FORCE_WEB_SEARCH || '1') !== '0';
+
+// 模型白名单：只让界面看到列表里的模型（比如把向量模型 bge-m3 藏起来，
+// 避免同学选中后报错）。文件内容是一个 JSON 数组，为空数组表示全部隐藏，
+// 文件不存在或解析失败表示不过滤。改完刷新页面即生效，不需要重启。
+const ALLOWLIST_FILE = process.env.LAB_MODEL_ALLOWLIST_FILE || 'D:\\lab-ai\\apps\\gateway\\model-allowlist.json';
+let allowCache = { mtimeMs: -1, list: null };
+
+async function loadAllowlist() {
+  try {
+    const st = await stat(ALLOWLIST_FILE);
+    if (st.mtimeMs !== allowCache.mtimeMs) {
+      const parsed = JSON.parse(await readFile(ALLOWLIST_FILE, 'utf8'));
+      allowCache = { mtimeMs: st.mtimeMs, list: Array.isArray(parsed) ? parsed : null };
+    }
+    return allowCache.list;
+  } catch {
+    return null;
+  }
+}
 
 const INJECT = [
   '<link rel="stylesheet" href="/lab-theme/theme.css">',
@@ -184,6 +203,34 @@ const server = http.createServer(async (req, res) => {
     (proxyRes) => {
       const type = String(proxyRes.headers['content-type'] || '');
       const isHTML = type.includes('text/html');
+
+      // 模型列表：按白名单过滤后再返回给浏览器
+      if (req.method === 'GET' && /^\/api\/models(\/|$)/.test(pathname)) {
+        const parts = [];
+        proxyRes.on('data', (c) => parts.push(c));
+        proxyRes.on('end', async () => {
+          let buf = Buffer.concat(parts);
+          const list = await loadAllowlist();
+          if (list) {
+            try {
+              const json = JSON.parse(buf.toString('utf8'));
+              if (Array.isArray(json.data)) {
+                json.data = json.data.filter((m) => list.includes(m.id));
+              }
+              buf = Buffer.from(JSON.stringify(json), 'utf8');
+            } catch {
+              /* 解析失败就原样返回 */
+            }
+          }
+          const out = { ...proxyRes.headers, 'content-length': buf.length };
+          delete out['content-encoding'];
+          delete out['transfer-encoding'];
+          res.writeHead(proxyRes.statusCode || 200, out);
+          res.end(buf);
+        });
+        proxyRes.on('error', () => res.destroy());
+        return;
+      }
 
       if (!isHTML || req.method === 'HEAD') {
         res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
