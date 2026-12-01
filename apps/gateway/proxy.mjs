@@ -69,8 +69,8 @@ setInterval(() => {
 const THEME_DIR = process.env.LAB_THEME_DIR || 'D:\\lab-ai\\theme';
 const FORCE_WEB_SEARCH = (process.env.FORCE_WEB_SEARCH || '1') !== '0';
 
-// 这些模型不注入联网搜索（数据查询类，注入会先跑一遍网页检索）
-const SKIP_WEB_SEARCH_MODELS = ['cotton-ask'];
+// 这些模型不注入联网搜索（数据查询/视觉模型，注入会先跑一遍网页检索，白白慢几十秒）
+const SKIP_WEB_SEARCH_MODELS = ['cotton-ask', 'qwen2.5vl'];
 
 // 模型白名单：只让界面看到列表里的模型（比如把向量模型 bge-m3 藏起来，
 // 避免同学选中后报错）。文件内容是一个 JSON 数组，为空数组表示全部隐藏，
@@ -215,6 +215,9 @@ async function transformChatBody(raw, { searchOff, dataOn }) {
 
 const isChatRequest = (pathname) => /^\/api\/(v1\/)?chat\/completions\/?$/.test(pathname);
 
+// 超过这个体积的聊天请求（一般是带图片）不做改写，直接透传
+const MAX_TRANSFORM_BYTES = 64 * 1024 * 1024;
+
 // 照片/品种档案的转发目标（棉花数据服务）
 const PHOTO_UPSTREAM_HOST = process.env.LAB_PHOTO_HOST || '127.0.0.1';
 const PHOTO_UPSTREAM_PORT = Number(process.env.LAB_PHOTO_PORT || 18083);
@@ -243,7 +246,7 @@ function readBody(req) {
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size > 8 * 1024 * 1024) {
+      if (size > MAX_TRANSFORM_BYTES) {
         reject(new Error('request too large'));
         req.destroy();
         return;
@@ -286,13 +289,20 @@ const server = http.createServer(async (req, res) => {
   const searchOff = /(?:^|;\s*)lab_nosearch=1/.test(cookie);
   const dataOn = /(?:^|;\s*)lab_data=1/.test(cookie);
   if (req.method === 'POST' && isChatRequest(pathname)) {
-    try {
-      const raw = await readBody(req);
-      body = await transformChatBody(raw, { searchOff, dataOn });
-      headers['content-length'] = String(body.length);
-      delete headers['transfer-encoding'];
-    } catch {
+    // 带图片的聊天请求体积可以很大（base64 后 5~10MB），超限就不改写、直接透传，
+    // 否则会读到一半把连接掐断，前端表现为 ECONNRESET
+    const contentLength = Number(req.headers['content-length'] || 0);
+    if (contentLength > MAX_TRANSFORM_BYTES) {
       body = null;
+    } else {
+      try {
+        const raw = await readBody(req);
+        body = await transformChatBody(raw, { searchOff, dataOn });
+        headers['content-length'] = String(body.length);
+        delete headers['transfer-encoding'];
+      } catch {
+        body = null;
+      }
     }
   }
 
